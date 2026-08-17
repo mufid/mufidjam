@@ -24,4 +24,4 @@ COPY --from=frontend-build /app/public ./public
 
 EXPOSE 9292
 
-CMD ["bundle", "exec", "falcon", "serve", "--bind", "http://0.0.0.0:9292"]
+CMD ["bundle", "exec", "falcon", "serve", "--bind", "http://0.0.0.0:9292", "--count", "1"]
