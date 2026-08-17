@@ -45,10 +45,6 @@ def leave_room(room_id, connection)
 		end
 	end
 
-	# Clean up empty rooms
-	if ROOMS[room_id][:peers].empty?
-		ROOMS.delete(room_id)
-	end
 end
 
 def broadcast(room_id, sender, raw_message)
