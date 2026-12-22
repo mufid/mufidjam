@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { Tldraw, Editor } from "tldraw";
+import { Tldraw, Editor, uniqueId } from "tldraw";
 import "tldraw/tldraw.css";
 import { useMultiplayerSync } from "./hooks/useMultiplayerSync";
 import { NameTag } from "./components/NameTag";
@@ -37,7 +37,7 @@ function getOrCreateUserInfo() {
     }
   }
   const info = {
-    userId: crypto.randomUUID(),
+    userId: uniqueId(),
     userName: `${pick(ADJECTIVES)} ${pick(ANIMALS)}`,
     color: pick(COLORS),
   };
