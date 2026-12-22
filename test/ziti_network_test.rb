@@ -14,7 +14,7 @@ class ZitiNetworkTest < Minitest::Test
 		skip "needs the ziti CLI on PATH" unless ZitiNetwork.available?
 
 		ZitiNetwork.start do |network|
-			AppProcess.boot(ziti_identity_base64: network.host_identity_base64) do |app|
+			AppProcess.boot("ZITI_IDENTITY_BASE64" => network.host_identity_base64) do |app|
 				over_ziti = network.dial_service
 
 				[app.url, over_ziti].each do |url|

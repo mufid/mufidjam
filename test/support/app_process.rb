@@ -11,8 +11,8 @@ class AppProcess
 
 	ROOT = File.expand_path("../..", __dir__)
 
-	def self.boot(ziti_identity_base64:)
-		app = new(ziti_identity_base64)
+	def self.boot(env = {})
+		app = new(env)
 		app.wait_until("the app serving on #{app.url}") { app.up? }
 		yield app
 	ensure
@@ -21,12 +21,12 @@ class AppProcess
 
 	attr_reader :url
 
-	def initialize(ziti_identity_base64)
+	def initialize(env)
 		port = TCPServer.open("127.0.0.1", 0) { it.addr[1] }
 		@url = "http://127.0.0.1:#{port}"
 		@log = Tempfile.new("mufidjam")
 		@pid = Process.spawn(
-			{"PORT" => port.to_s, "ZITI_IDENTITY_BASE64" => ziti_identity_base64},
+			{"ZITI_IDENTITY_BASE64" => nil, "PORT" => port.to_s}.merge(env),
 			"bundle", "exec", "falcon", "host", chdir: ROOT, %i[out err] => @log.path
 		)
 	end

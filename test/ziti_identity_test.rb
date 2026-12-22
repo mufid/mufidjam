@@ -12,44 +12,57 @@ class ZitiIdentityTest < Minitest::Test
 
 	def test_without_an_identity_only_tcp_is_served
 		[nil, ""].each do |unset|
-			AppProcess.boot(ziti_identity_base64: unset) do |app|
+			AppProcess.boot("ZITI_IDENTITY_BASE64" => unset) do |app|
 				assert_predicate app, :up?
 				refute_match(/over Ziti|Ziti service/, app.log)
 			end
 		end
 	end
 
-	def test_a_damaged_identity_is_reported_without_its_content_and_tcp_is_served
+	def test_an_unusable_identity_is_reported_without_its_content_and_tcp_is_served
 		json = identity("https://127.0.0.1:1")
 		key_content = PRIVATE_KEY.to_pem.lines[1][0, 12]
-		with_raw_line_breaks = [json.gsub('\n', "\n")].pack("m0")
-		truncated = [json[..-20]].pack("m0")
+		unusable = {
+			not_base64: json,
+			not_text: "\xFF\xFE",
+			truncated: encode(json[..-20]),
+			encoded_twice: encode(JSON.generate(json)),
+			wrong_type: encode(JSON.generate(JSON.parse(json).merge("ztAPI" => 5)))
+		}
 
-		[with_raw_line_breaks, truncated, json].each do |damaged|
-			AppProcess.boot(ziti_identity_base64: damaged) do |app|
-				app.wait_for_log("ZITI_IDENTITY_BASE64 is not the base64 of an enrolled identity file")
+		unusable.each do |damage, value|
+			AppProcess.boot("ZITI_IDENTITY_BASE64" => value) do |app|
+				app.wait_for_log("Not reachable over Ziti")
 
 				assert_predicate app, :up?
-				refute_includes app.log, key_content
-				refute_includes app.log, "PRIVATE KEY"
+				refute_includes app.log, key_content, damage
 			end
+		end
+	end
+
+	def test_a_native_library_that_does_not_load_is_reported_and_tcp_is_served
+		AppProcess.boot("ZITI_IDENTITY_BASE64" => encode(identity("https://127.0.0.1:1")), "ZITI_LIBRARY" => __FILE__) do |app|
+			app.wait_for_log("Not reachable over Ziti")
+
+			assert_predicate app, :up?
 		end
 	end
 
 	def test_an_unreachable_controller_is_reported_and_tcp_is_served_meanwhile
 		closed_port = TCPServer.open("127.0.0.1", 0) { it.addr[1] }
 
-		AppProcess.boot(ziti_identity_base64: [identity("https://127.0.0.1:#{closed_port}")].pack("m0")) do |app|
+		AppProcess.boot("ZITI_IDENTITY_BASE64" => encode(identity("https://127.0.0.1:#{closed_port}"))) do |app|
 			assert_predicate app, :up?
 			app.wait_for_log("Not reachable over Ziti", timeout: LIBZITI_LOAD_TIMEOUT + 10)
 
 			assert_includes app.log, "operation did not complete in time"
 			assert_predicate app, :up?
-			refute_includes app.log, "PRIVATE KEY"
 		end
 	end
 
 	private
+
+	def encode(text) = [text].pack("m0")
 
 	def identity(controller)
 		certificate = self_signed_certificate.to_pem

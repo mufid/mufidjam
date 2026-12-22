@@ -2,7 +2,7 @@
 
 require "falcon/service/server"
 require "io/endpoint/wrapper"
-require "json"
+require "tempfile"
 require "ziti"
 
 # Lets a running Falcon server also accept connections from an OpenZiti service.
@@ -18,7 +18,7 @@ class ZitiListener
 	end
 
 	def self.from_env(env = ENV)
-		encoded_identity = env["ZITI_IDENTITY_BASE64"].to_s.strip
+		encoded_identity = env["ZITI_IDENTITY_BASE64"].to_s
 		new(encoded_identity) unless encoded_identity.empty?
 	end
 
@@ -50,17 +50,22 @@ class ZitiListener
 
 	# libziti blocks for 30 seconds when the controller does not answer, so it must not run in the event loop.
 	def bind
-		identity = decode_identity
+		identity = identity_path
 		thread = Thread.new { Ziti::Server.bind(service: SERVICE, identity:) }
 		thread.report_on_exception = false
 		thread.value
 	end
 
-	# libziti takes anything but JSON for a file name and logs it. A damaged identity would put its private key
-	# in the log, and so would the message of the JSON error, which `cause: nil` leaves out.
-	def decode_identity
-		@encoded_identity.unpack1("m0").tap { JSON.parse(it) }
-	rescue ArgumentError, JSON::ParserError
-		raise Ziti::Error, "ZITI_IDENTITY_BASE64 is not the base64 of an enrolled identity file", cause: nil
+	# libziti logs the text of an identity that it cannot use, private key included, so it only gets a path.
+	# The path stays the same, because the SDK keeps one Ziti context per identity.
+	def identity_path
+		identity = @encoded_identity.strip.unpack1("m0")
+		@identity_file ||= Tempfile.new("ziti-identity").tap do |file|
+			file.write(identity)
+			file.close
+		end
+		@identity_file.path
+	rescue ArgumentError
+		raise Ziti::Error, "ZITI_IDENTITY_BASE64 is not base64"
 	end
 end
