@@ -8,4 +8,9 @@ gem 'agent-context'
 
 gem 'falcon'
 gem 'async-websocket'
+gem 'ziti', require: false
 
+group :test do
+  gem 'minitest'
+  gem 'rake'
+end

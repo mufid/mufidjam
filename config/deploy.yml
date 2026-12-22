@@ -12,6 +12,10 @@ proxy:
   healthcheck:
     path: /up
 
+env:
+  secret:
+    - ZITI_IDENTITY_BASE64
+
 registry:
   server: localhost:5555
 

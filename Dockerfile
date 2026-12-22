@@ -16,12 +16,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
+ENV BUNDLE_WITHOUT=test
 COPY Gemfile Gemfile.lock ./
 RUN bundle install
 
-COPY config.ru ./
+COPY config.ru falcon.rb ./
+COPY lib ./lib
 COPY --from=frontend-build /app/public ./public
 
 EXPOSE 9292
 
-CMD ["bundle", "exec", "falcon", "serve", "--bind", "http://0.0.0.0:9292"]
+CMD ["bundle", "exec", "falcon", "host"]
