@@ -13,6 +13,7 @@ class AppProcess
 
 	def self.boot(ziti_identity_base64:)
 		app = new(ziti_identity_base64)
+		app.wait_until("the app serving on #{app.url}") { app.up? }
 		yield app
 	ensure
 		app&.stop
@@ -28,7 +29,6 @@ class AppProcess
 			{"PORT" => port.to_s, "ZITI_IDENTITY_BASE64" => ziti_identity_base64},
 			"bundle", "exec", "falcon", "host", chdir: ROOT, %i[out err] => @log.path
 		)
-		wait_until("the app serving on #{url}") { up? }
 	end
 
 	def up?
